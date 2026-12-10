@@ -1,46 +1,171 @@
-"""Member 4 ablation studies (reduced budget, same seeds/students for comparable conditions).
+"""Member 4 ablations plus the Member 5 progress-monitor evaluation.
 
     python -m experiments.run_ablations --steps 50000 --seeds 0 1 2 --time-budget 240   # resumable, re-run until complete
+    python run_ablations.py --monitor-only --episodes 200
 
 A  without action masking   MaskablePPO(mask) vs PPO that sees all 80 actions (env unchanged, invalid picks penalised)
-B  without Progress-Monitor forced revisions   -> BLOCKED/PENDING (no such mechanism exists in the repo, see handoff below)
+B  Progress-Monitor forced revisions on/off, same trained policy and test students
 C  without forgetting       MainLearningEnv(forgetting=False) vs normal (trained and cross-evaluated)
 
 Masked/normal reference runs reuse the default-config checkpoint saved at the same budget by experiments.train_ppo
 (``ppo_mixed_seed{s}_..._step50000.zip``), so no run is duplicated.  Outputs -> results/m4/ablations/.
 """
 import argparse
+import csv
 import json
 import os
+import re
+from pathlib import Path
 
 import numpy as np
+from sb3_contrib import MaskablePPO
+from envs import RecordingEnv
+from policy import PPOPolicy as RootPPOPolicy
+from src.environment.config import TEST_SEED_BASE
+from src.multiagent.progress_monitor import ProgressMonitorAdapter
 
-from experiments.m4_common import (Clock, EXTRA, METRICS, across_seeds, cfg_tag, evaluate_extended, fit_ppo, flat, mpl,
-                                   run_tag, t_ci95, write_csv, write_json, metadata)
-from src.agents.ppo.agent import PPOConfig, load_model
-from src.agents.ppo.policy import PPOPolicy
+try:
+    from experiments.m4_common import (Clock, EXTRA, METRICS, across_seeds, cfg_tag, evaluate_extended, fit_ppo,
+                                       flat, mpl, run_tag, t_ci95, write_csv, write_json, metadata)
+    from src.agents.ppo.agent import PPOConfig, load_model
+    from src.agents.ppo.policy import PPOPolicy
+    LEGACY_IMPORT_ERROR = None
+except ImportError as exc:
+    LEGACY_IMPORT_ERROR = exc
 
 OUT = "results/m4/ablations"
 MAIN = "results/m4"
 SHOW = ["cumulative_reward", "learning_gain", "prereq_violation_rate", "frustration_rate", "mastery_reach_rate",
         "steps_to_mastery", "retention_ratio", "forgetting_events", "revision_frequency", "final_mastery"]
 
-HANDOFF = """Experiment B is BLOCKED/PENDING: the repository contains no Progress Monitor and no forced-revision mechanism.
-Revision exists only as ordinary activity 3 chosen by the policy; `info["alerts"]` (stagnation / forgetting-risk / frustration)
-and `interface.ProgressMessage` are passive reporting structures that never change the action.
-Member 5 must provide (see docs/m4/PROGRESS_MONITOR_HANDOFF.md):
-  1. a monitor object with  override(obs, info, proposed_action) -> action  that may REPLACE the agent's action with a Revision
-     (activity 3) on a topic, using only observable quantities (estimated mastery, retention estimate, alerts) - never info["hidden"];
-  2. an on/off switch (e.g. MainLearningEnv(progress_monitor=...) or a policy wrapper) so the identical agent can be evaluated with
-     forced revisions enabled and disabled;
-  3. a log of how many revisions were forced per episode (for the 'revision frequency' metric).
-Once this exists, add its factory to `PROGRESS_MONITOR_FACTORY` below and re-run: the evaluation code path is ready."""
-PROGRESS_MONITOR_FACTORY = None     # <- Member 5 plugs in here
+HANDOFF = """Experiment B is implemented by ProgressMonitorAdapter and evaluated with the same final mixed PPO checkpoints and
+the same TEST_SEED_BASE + episode student seeds in monitor-on and monitor-off conditions. The adapter exposes
+override(obs, info, proposed_action), update(reward, info), and a per-episode forced-revision count. It only consumes
+estimated mastery, action mask, and visible transition fields; it never reads info["hidden"]. See results/m5/monitor_ablation_summary.csv
+and docs/m5/README.md for the measured results."""
+PROGRESS_MONITOR_FACTORY = ProgressMonitorAdapter
+ROOT = Path(__file__).resolve().parent
 
 
 def mean_ci(rows, m):
     v = [r[m] for r in rows]
     return float(np.mean(v)), t_ci95(v)
+
+
+def _monitor_summary(rows):
+    """Summarize each checkpoint/monitor condition over its test episodes."""
+    metrics = ("learning_gain", "cumulative_reward", "frustration_rate", "retention_ratio",
+               "forgetting_events", "revision_frequency", "forced_revisions", "forced_revision_frequency")
+    groups = {}
+    for row in rows:
+        key = (row["checkpoint"], row["policy_seed"], row["monitor_enabled"])
+        groups.setdefault(key, []).append(row)
+    summaries = []
+    for key, group in sorted(groups.items()):
+        summary = {
+            "checkpoint": key[0],
+            "policy_seed": key[1],
+            "monitor_enabled": key[2],
+            "n_episodes": len(group),
+        }
+        for metric in metrics:
+            values = np.asarray([row[metric] for row in group], dtype=float)
+            ci = 1.96 * values.std(ddof=1) / np.sqrt(len(values)) if len(values) > 1 else float("nan")
+            summary[f"{metric}_mean"] = float(values.mean())
+            summary[f"{metric}_ci95"] = float(ci)
+        summaries.append(summary)
+    return summaries
+
+
+def _write_monitor_csv(path, rows):
+    """Write progress-monitor ablation rows to a CSV file."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _run_monitor_ablation(episodes):
+    """Evaluate every final mixed PPO checkpoint with the monitor on and off."""
+    if episodes < 1:
+        raise ValueError("episodes must be at least one")
+    checkpoint_pattern = re.compile(r"^ppo_mixed_seed(\d+)_.*_final\.zip$")
+    checkpoints = []
+    for path in sorted(ROOT.glob("*.zip")):
+        match = checkpoint_pattern.match(path.name)
+        if match:
+            checkpoints.append((path, int(match.group(1))))
+    if not checkpoints:
+        raise FileNotFoundError(f"no final mixed PPO checkpoints found in {ROOT}")
+
+    episode_rows = []
+    for checkpoint, policy_seed in checkpoints:
+        model = MaskablePPO.load(str(checkpoint), device="cpu")
+        for monitor_enabled in (False, True):
+            for index in range(episodes):
+                seed = TEST_SEED_BASE + index
+                env = RecordingEnv()
+                obs, info = env.reset(seed=seed)
+                policy = RootPPOPolicy(model, deterministic=True, use_mask=True)
+                policy.reset()
+                monitor = PROGRESS_MONITOR_FACTORY(env, enabled=monitor_enabled)
+                monitor.reset(info["estimated_mastery"])
+                initial_mastery = float(np.mean(env.initial_true_mastery))
+                steps_to_mastery = 60
+                cumulative_reward = 0.0
+                violations = 0
+                frustrations = 0
+                steps = 0
+                final_mastery = initial_mastery
+
+                while True:
+                    mask = np.asarray(info["action_mask"], dtype=bool)
+                    proposed_action = policy.predict(obs, mask)
+                    action = monitor.override(obs, info, proposed_action)
+                    if not 0 <= action < mask.size or not mask[action]:
+                        raise ValueError(f"progress monitor selected masked or out-of-range action {action}")
+                    next_obs, reward, terminated, truncated, next_info = env.step(action)
+                    steps += 1
+                    cumulative_reward += float(reward)
+                    violations += int(next_info["prereq_violation"])
+                    frustrations += int(next_info["frustrated"])
+                    final_mastery = float(np.mean(next_info["hidden"]["true_mastery"]))
+                    if steps_to_mastery == 60 and final_mastery >= 0.8:
+                        steps_to_mastery = steps
+                    monitor.update(reward, next_info)
+                    obs, info = next_obs, next_info
+                    if terminated or truncated:
+                        break
+
+                extra = env.extra_metrics()
+                episode_rows.append({
+                    "checkpoint": checkpoint.name,
+                    "policy_seed": policy_seed,
+                    "monitor_enabled": monitor_enabled,
+                    "student_seed": seed,
+                    "steps": steps,
+                    "steps_to_mastery": steps_to_mastery,
+                    "learning_gain": (final_mastery - initial_mastery) / max(1e-6, 1.0 - initial_mastery),
+                    "cumulative_reward": cumulative_reward,
+                    "prereq_violation_rate": violations / max(steps, 1),
+                    "frustration_rate": frustrations / max(steps, 1),
+                    "forced_revisions": monitor.forced_revisions,
+                    "forced_revision_frequency": monitor.forced_revisions / max(steps, 1),
+                    **extra,
+                })
+
+    output_dir = ROOT / "results" / "m5"
+    _write_monitor_csv(output_dir / "monitor_ablation_episodes.csv", episode_rows)
+    summaries = _monitor_summary(episode_rows)
+    _write_monitor_csv(output_dir / "monitor_ablation_summary.csv", summaries)
+    for row in summaries:
+        print(
+            f"{row['checkpoint']} monitor={row['monitor_enabled']} n={row['n_episodes']} "
+            f"gain={row['learning_gain_mean']:.4f} +/- {row['learning_gain_ci95']:.4f} "
+            f"forced/episode={row['forced_revisions_mean']:.3f}"
+        )
+    return 0
 
 
 def main(argv=None):
@@ -49,7 +174,12 @@ def main(argv=None):
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     p.add_argument("--episodes", type=int, default=200)
     p.add_argument("--time-budget", type=float, default=None)
+    p.add_argument("--monitor-only", action="store_true", help="run Ablation B without training other conditions")
     a = p.parse_args(argv)
+    if a.monitor_only:
+        return _run_monitor_ablation(a.episodes)
+    if LEGACY_IMPORT_ERROR is not None:
+        raise RuntimeError("A/C ablations require the documented src.agents.ppo package") from LEGACY_IMPORT_ERROR
     clock = Clock(a.time_budget)
     base_cfg = PPOConfig()
     cfg = PPOConfig(steps=a.steps)
