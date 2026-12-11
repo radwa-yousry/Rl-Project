@@ -84,3 +84,44 @@ The script checks dependencies and runs Member 6 tests. It does not retrain mode
 - DQN dashboard: manually tested.
 - PPO dashboard: manually tested.
 - Student clarity survey (15-20 participants): pending data collection.
+
+### Reproducible SHAP Deletion Evaluation
+
+Run the Member 6 tests and evaluate SHAP top-feature deletion across the
+available DQN profiles:
+
+```powershell
+python scripts/run_member6.py --evaluate-deletion
+```
+
+The default evaluation uses seed 11 and the following profiles:
+
+- Mixed
+- Careless
+- Fast
+- Forgetful
+- Slow
+
+To evaluate selected profiles only:
+
+```powershell
+python scripts/run_member6.py --evaluate-deletion --profiles mixed,careless
+```
+
+To run the evaluation without repeating the test suite:
+
+```powershell
+python scripts/run_member6.py --skip-tests --evaluate-deletion
+```
+
+The evaluation produces:
+
+- `results/m6/deletion_evaluation.csv`: one row per evaluated decision.
+- `results/m6/deletion_evaluation_report.md`: profile-level and overall summary.
+
+The deletion experiment replaces the five highest-ranked SHAP features with
+their corresponding background mean values while keeping the valid-action
+mask fixed. The action change rate measures policy sensitivity to these
+perturbations; it must not be interpreted as causal evidence.
+
+GitHub Actions runs the Member 6 test suite on pushes and pull requests.

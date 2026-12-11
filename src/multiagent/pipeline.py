@@ -12,6 +12,30 @@ from src.multiagent.progress_monitor import ProgressMonitor
 from src.xai.explanation_agent import ExplanationAgent
 
 
+def _predict_action(
+    policy: Any,
+    observation: np.ndarray,
+    mask: np.ndarray,
+) -> int:
+    """Get an action from either a plain-action or SB3-style policy."""
+    prediction = policy.predict(observation, mask)
+
+    # SB3-style predict methods return (action, state).
+    if isinstance(prediction, tuple):
+        if not prediction:
+            raise ValueError("policy.predict() returned an empty tuple")
+        prediction = prediction[0]
+
+    action = np.asarray(prediction)
+
+    if action.size != 1:
+        raise ValueError(
+            f"policy.predict() must return one action, got shape {action.shape}"
+        )
+
+    return int(action.reshape(-1)[0])
+
+
 def _read_q_values(policy: Any, observation: np.ndarray, mask: np.ndarray) -> Any:
     """Return policy Q-values when the selected policy exposes them."""
     q_method = getattr(policy, "q_values", None)
@@ -95,7 +119,6 @@ def run_episode(
             q_head_explainer = QHeadExplainer(agent)
 
     default_explainer = ExplanationAgent()
-
     blackboard = Blackboard()
 
     monitor = ProgressMonitor(
@@ -183,7 +206,7 @@ def run_episode(
         )
 
         # 4. Policy recommends an action.
-        proposed_action = int(policy.predict(obs, mask))
+        proposed_action = _predict_action(policy, obs, mask)
 
         if not 0 <= proposed_action < mask.size or not mask[proposed_action]:
             raise ValueError(
@@ -365,11 +388,8 @@ def run_episode(
                 "recommended_action": proposed_action,
                 "executed_action": action,
                 "forced_revision": was_forced,
-
-                # Observable pre-action state used later by the UI for SHAP.
                 "decision_observation": decision_observation.tolist(),
                 "action_mask": mask.tolist(),
-
                 "q_head_explanation": q_head_result,
                 "shap_explanation": shap_result,
                 "counterfactual_explanation": counterfactual_result,

@@ -1,4 +1,4 @@
-﻿"""Reproduce Member 6 XAI checks and optionally launch the dashboard."""
+﻿"""Run Member 6 XAI checks, deletion evaluation, and optional dashboard."""
 
 from __future__ import annotations
 
@@ -52,6 +52,22 @@ def run_tests() -> bool:
     return result.returncode == 0
 
 
+def run_deletion_evaluation(profiles: str, seed: int) -> bool:
+    print("\n===== MEMBER 6 DELETION EVALUATION =====")
+
+    command = [
+        sys.executable,
+        "scripts/evaluate_member6_deletion.py",
+        "--profiles",
+        profiles,
+        "--seed",
+        str(seed),
+    ]
+
+    result = subprocess.run(command, cwd=ROOT)
+    return result.returncode == 0
+
+
 def launch_dashboard(host: str, port: int) -> None:
     print("\n===== LAUNCHING MEMBER 6 DASHBOARD =====")
     print(f"URL: http://{host}:{port}")
@@ -73,33 +89,50 @@ def launch_dashboard(host: str, port: int) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Reproduce Member 6 XAI tests and launch the dashboard."
+        description="Run Member 6 XAI validation and dashboard."
     )
+    parser.add_argument(
+        "--skip-tests",
+        action="store_true",
+        help="Skip the Member 6 pytest suite.",
+    )
+    parser.add_argument(
+        "--evaluate-deletion",
+        action="store_true",
+        help="Run the SHAP top-feature deletion evaluation.",
+    )
+    parser.add_argument(
+        "--profiles",
+        default="mixed,careless,fast,forgetful,slow",
+        help="Comma-separated DQN profiles for deletion evaluation.",
+    )
+    parser.add_argument("--seed", type=int, default=11)
     parser.add_argument(
         "--dashboard",
         action="store_true",
-        help="Launch the Streamlit dashboard after successful tests.",
+        help="Launch the Streamlit dashboard after validation.",
     )
-    parser.add_argument("--host", default="localhost")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8501)
+
     args = parser.parse_args()
 
-    print("Member 6 - XAI Reproducibility")
-    print(f"Project root: {ROOT}")
-
     if not check_packages():
-        print("\nSome required packages are missing.")
         return 1
 
-    if not run_tests():
-        print("\nMember 6 tests failed.")
+    if not args.skip_tests and not run_tests():
+        print("\n[FAILED] Member 6 tests did not pass.")
         return 1
 
-    print("\n[PASS] Member 6 package and test checks completed.")
+    if args.evaluate_deletion:
+        if not run_deletion_evaluation(args.profiles, args.seed):
+            print("\n[FAILED] Deletion evaluation did not complete.")
+            return 1
 
     if args.dashboard:
         launch_dashboard(args.host, args.port)
 
+    print("\n[OK] Requested Member 6 tasks completed.")
     return 0
 
 
