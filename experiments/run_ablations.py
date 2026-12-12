@@ -19,19 +19,15 @@ from pathlib import Path
 
 import numpy as np
 from sb3_contrib import MaskablePPO
-from envs import RecordingEnv
-from policy import PPOPolicy as RootPPOPolicy
+from src.agents.ppo.envs import RecordingEnv
+from src.agents.ppo.policy import PPOPolicy as RootPPOPolicy
 from src.environment.config import TEST_SEED_BASE
 from src.multiagent.progress_monitor import ProgressMonitorAdapter
 
-try:
-    from experiments.m4_common import (Clock, EXTRA, METRICS, across_seeds, cfg_tag, evaluate_extended, fit_ppo,
-                                       flat, mpl, run_tag, t_ci95, write_csv, write_json, metadata)
-    from src.agents.ppo.agent import PPOConfig, load_model
-    from src.agents.ppo.policy import PPOPolicy
-    LEGACY_IMPORT_ERROR = None
-except ImportError as exc:
-    LEGACY_IMPORT_ERROR = exc
+from experiments.m4_common import (Clock, EXTRA, METRICS, across_seeds, cfg_tag, evaluate_extended, fit_ppo,
+                                   flat, mpl, run_tag, t_ci95, write_csv, write_json, metadata)
+from src.agents.ppo.agent import PPOConfig, load_model
+from src.agents.ppo.policy import PPOPolicy
 
 OUT = "results/m4/ablations"
 MAIN = "results/m4"
@@ -44,7 +40,8 @@ override(obs, info, proposed_action), update(reward, info), and a per-episode fo
 estimated mastery, action mask, and visible transition fields; it never reads info["hidden"]. See results/m5/monitor_ablation_summary.csv
 and docs/m5/README.md for the measured results."""
 PROGRESS_MONITOR_FACTORY = ProgressMonitorAdapter
-ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ROOT = PROJECT_ROOT
 
 
 def mean_ci(rows, m):
@@ -92,7 +89,8 @@ def _run_monitor_ablation(episodes):
         raise ValueError("episodes must be at least one")
     checkpoint_pattern = re.compile(r"^ppo_mixed_seed(\d+)_.*_final\.zip$")
     checkpoints = []
-    for path in sorted(ROOT.glob("*.zip")):
+    checkpoint_dir = PROJECT_ROOT / "results" / "m4" / "checkpoints"
+    for path in sorted(checkpoint_dir.glob("*.zip")):
         match = checkpoint_pattern.match(path.name)
         if match:
             checkpoints.append((path, int(match.group(1))))

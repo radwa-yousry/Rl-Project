@@ -18,7 +18,7 @@ pytest>=7.4
 
 # Member 6 - XAI and dashboard
 streamlit>=1.40,<2
-shap>=0.54.1,<0.55
+shap>=0.49,<0.50
 
 # Member 5 / Member 6 - PPO support
 stable-baselines3==2.9.2
