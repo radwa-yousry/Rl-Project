@@ -1,6 +1,6 @@
 # DQN vs MaskablePPO - comparison (auto-generated from results/m4/comparison/*.csv)
 
-Protocol: 5 independent training seeds per agent; DQN = Member 3 final checkpoints (200,000 steps, unchanged); PPO = `experiments/train_ppo` default config (~200,704 steps, rollout-aligned). Both evaluated with `evaluate_policy` on the same 200 TEST students (seed base 30000). ± = 95% t-interval across seeds.
+Protocol: 5 independent training seeds per agent; DQN = Member 3 final checkpoints (200,000 steps, unchanged); PPO = `experiments/train_ppo.py` default config (~200,704 steps, rollout-aligned). Both evaluated with `evaluate_policy` on the same 200 TEST students (seed base 30000). ± = 95% t-interval across seeds.
 
 ## Final policy quality
 
@@ -38,6 +38,6 @@ DQN intermediate-budget checkpoints were not saved by Member 3 (and retraining c
 The deterministic arg-max policy used above under-performs PPO's own stochastic policy. Evaluating the same five final checkpoints with
 `deterministic=False` on the same 200 test students gives reward 27.53 ± 2.87,
 learning gain 0.171 ± 0.015, frustration 0.350, violations 0.
-(`results/m4/comparison/ppo_stochastic_eval.json`.) This was run after seeing the deterministic result and on the test students, so treat it as an exploratory
+(`results/m4/comparison/cache/ppo_stochastic_eval.json`.) This was run after seeing the deterministic result and on the test students, so treat it as an exploratory
 finding, not a pre-planned comparison; DQN was only evaluated greedily (Member 3's protocol), so the fair reading is "PPO's deployed mode matters a lot,
 and with sampling PPO is at least on par with DQN". Per-seed rewards: 26.9, 27.4, 24.9, 27.2, 31.3.

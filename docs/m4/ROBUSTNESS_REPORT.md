@@ -20,7 +20,7 @@ MaskablePPO (seed 0), and four adversarial policies - *practise-mastered* (hard 
 Findings: under the default configuration none of the tested policies obtained high reward without genuine gain; the adversarial policies scored
 -3.3 to 3.4 versus 22.7 for PPO and 35.9 for the rule-based policy. Lesson-spam avoids the challenge penalty but gains almost nothing.
 **Not verified:** exploits found by an optimiser searching the reward (only one trained agent was inspected), the `assessment_mode="sampled"` noisy
-assessment, other horizons/profiles, and interaction with the not-yet-existing Progress Monitor. The pooled correlation is dominated by between-policy
+assessment, and other horizons/profiles. The robustness study predates the Progress Monitor and did not include it. The pooled correlation is dominated by between-policy
 differences.
 
 ## B. Sparse reward (delta-mastery shaping)

@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 from src.agents.dqn.agent import DoubleDQNAgent
 from src.agents.dqn.policy import DQNPolicy
-from policy import PPOPolicy
+from src.agents.ppo.policy import PPOPolicy
 from src.environment import MainLearningEnv, MAIN_PROFILE_SPECS
 from src.multiagent.pipeline import run_episode
 from src.xai.shap_explainer import ShapActionExplainer
@@ -22,13 +22,13 @@ from src.xai.counterfactual_explainer import CounterfactualExplainer
 
 
 CHECKPOINT_DIR = ROOT / "results" / "m3" / "checkpoints"
-PPO_CHECKPOINT_DIR = ROOT
+PPO_CHECKPOINT_DIR = ROOT / "results" / "m4" / "checkpoints"
 QLOG_DIR = ROOT / "results" / "m3" / "q_logs"
 
 
 st.set_page_config(
     page_title="Adaptive Learning XAI Dashboard",
-    page_icon="??",
+    page_icon="🎓",
     layout="wide",
 )
 

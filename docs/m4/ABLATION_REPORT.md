@@ -10,7 +10,7 @@
 | C2 forgetting OFF (trained off, tested off) | 6.424 ± 11.371 | 0.076 ± 0.053 | 0.000 ± 0.000 | 0.221 ± 0.169 | 0.000 ± 0.000 | 1.000 ± 0.000 | 0.000 ± 0.000 | 0.000 ± 0.000 |
 | C3 trained ON, tested OFF | 8.123 ± 12.984 | 0.088 ± 0.057 | 0.000 ± 0.000 | 0.254 ± 0.077 | 0.000 ± 0.000 | 1.000 ± 0.000 | 0.000 ± 0.000 | 0.000 ± 0.000 |
 | C4 trained OFF, tested ON | 5.908 ± 12.176 | 0.074 ± 0.050 | 0.000 ± 0.000 | 0.225 ± 0.195 | 0.000 ± 0.000 | 0.998 ± 0.001 | 1.695 ± 2.753 | 0.000 ± 0.000 |
-| B without forced revisions | BLOCKED/PENDING | | | | | | | |
+| B without forced revisions | Completed | | | | | | | |
 
 **A: removing the mask (A2 - A1)** (paired by seed): cumulative_reward +2.333 ± 17.094; learning_gain +0.008 ± 0.080; prereq_violation_rate +0.000 ± 0.000; frustration_rate -0.003 ± 0.387; revision_frequency +0.000 ± 0.000
 
@@ -29,13 +29,13 @@ Retention ratio = final true mastery / peak true mastery summed over topics (1.0
 
 ## Experiment B
 
-Experiment B is BLOCKED/PENDING: the repository contains no Progress Monitor and no forced-revision mechanism.
-Revision exists only as ordinary activity 3 chosen by the policy; `info["alerts"]` (stagnation / forgetting-risk / frustration)
-and `interface.ProgressMessage` are passive reporting structures that never change the action.
-Member 5 must provide (see docs/m4/PROGRESS_MONITOR_HANDOFF.md):
-  1. a monitor object with  override(obs, info, proposed_action) -> action  that may REPLACE the agent's action with a Revision
-     (activity 3) on a topic, using only observable quantities (estimated mastery, retention estimate, alerts) - never info["hidden"];
-  2. an on/off switch (e.g. MainLearningEnv(progress_monitor=...) or a policy wrapper) so the identical agent can be evaluated with
-     forced revisions enabled and disabled;
-  3. a log of how many revisions were forced per episode (for the 'revision frequency' metric).
-Once this exists, add its factory to `PROGRESS_MONITOR_FACTORY` below and re-run: the evaluation code path is ready.
+Experiment B was completed with `ProgressMonitorAdapter` and the two final mixed PPO checkpoints. Both checkpoints were evaluated on the same 200 test students (seeds 30000–30199), monitor off and monitor on.
+
+| PPO checkpoint seed | Monitor | Normalized learning gain | Cumulative reward | Forced revisions/episode |
+|---:|---|---:|---:|---:|
+| 0 | Off | 0.1507 ± 0.0112 | 23.8915 ± 2.8698 | 0.000 |
+| 0 | On | 0.1508 ± 0.0112 | 23.9091 ± 2.8735 | 0.020 |
+| 1 | Off | 0.1450 ± 0.0116 | 21.7311 ± 3.1176 | 0.000 |
+| 1 | On | 0.1455 ± 0.0116 | 21.8547 ± 3.1048 | 0.365 |
+
+The measured gain and reward changes are small. Source: `results/m5/monitor_ablation_summary.csv`. See [the Member 5 population and monitor results](../m5/population_results.md).

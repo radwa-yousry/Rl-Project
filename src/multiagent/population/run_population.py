@@ -62,7 +62,7 @@ def _load_checkpoint(model: str, path: Path) -> Any:
         from sb3_contrib import MaskablePPO
     except ImportError as exc:
         raise RuntimeError(f"cannot load PPO checkpoint {path}: sb3-contrib is unavailable") from exc
-    from policy import PPOPolicy
+    from src.agents.ppo.policy import PPOPolicy
 
     return PPOPolicy(MaskablePPO.load(str(path)), deterministic=True, use_mask=True)
 
@@ -225,7 +225,7 @@ def run_population(
     if students < 1:
         raise ValueError("students must be at least one")
     dqn_dir = dqn_dir or ROOT / "results" / "m3" / "checkpoints"
-    ppo_dir = ppo_dir or ROOT
+    ppo_dir = ppo_dir or ROOT / "results" / "m4" / "checkpoints"
     output_dir = output_dir or ROOT / "results" / "m5"
 
     models = _dqn_checkpoints(dqn_dir) + _ppo_checkpoints(ppo_dir)
