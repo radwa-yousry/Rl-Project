@@ -1,0 +1,7 @@
+profile,decisions,changed,change_rate
+mixed,60,51,0.85
+careless,60,55,0.9166666666666666
+fast,60,50,0.8333333333333334
+forgetful,60,48,0.8
+slow,60,48,0.8
+total,300,252,0.84
