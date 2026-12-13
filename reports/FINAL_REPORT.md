@@ -4,16 +4,14 @@
 
 ## Team Information
 
-> Fill in the full names and student IDs before submission.
-
 | # | Full name | Student ID | GitHub | Main contribution |
 |---|---|---|---|---|
-| 1 | [Full name] | [Student ID] | Alaa-Alyy | M2 — Assessment review, baselines, evaluation framework, tabular sanity check |
-| 2 | [Full name] | [Student ID] | Aya-114 | M1 — Environment, curriculum, ASSISTments calibration, reward and masks |
-| 3 | [Full name] | [Student ID] | menna-elbanna | M3 — Masked Double DQN |
-| 4 | [Full name] | [Student ID] | Radwa Yousry | M5 — Progress Monitor and multi-agent coordination |
-| 5 | [Full name] | [Student ID] | Rawan | M4 — MaskablePPO, DQN-vs-PPO comparison and ablations |
-| 6 | Sarah Mahmoud | [Student ID] | Sarahh Mahmoud | M6 — Explainability, dashboard and integration |
+| 1 | Alaa Aly | 931230065 | Alaa-Alyy | M2 — Assessment review, baselines, evaluation framework, tabular sanity check |
+| 2 | Aya Alaa | 931230075 | Aya-114 | M1 — Environment, curriculum, ASSISTments calibration, reward and masks |
+| 3 | Menna Hesham | 931230323 | menna-elbanna | M3 — Masked Double DQN |
+| 4 | Radwa Yousry | 931230108 | Radwa Yousry | M5 — Progress Monitor and multi-agent coordination |
+| 5 | Rawan Mohamed | 931230114 | Rawan | M4 — MaskablePPO, DQN-vs-PPO comparison and ablations |
+| 6 | Sarah Mahmoud | 931230134 | Sarahh Mahmoud | M6 — Explainability, dashboard and integration |
 
 The per-member scope is listed in the README ("Phases and team plan": M1 environment, M2 evaluation, M3 Double DQN, M4 MaskablePPO, M5 multi-agent coordination, M6 XAI and integration).
 
