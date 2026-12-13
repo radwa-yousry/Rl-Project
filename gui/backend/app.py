@@ -122,7 +122,7 @@ def _execute_episode_sync(req: EpisodeRequest) -> Dict[str, Any]:
     # Track cumulative reward from Blackboard 'reward' messages or episode total
     rewards_by_step: Dict[int, float] = {}
     for msg in trace:
-                if msg.get("kind") in ("reward", "reward_and_alerts"):
+        if msg.get("kind") in ("reward", "reward_and_alerts"):
             p = msg.get("payload", {})
             if "step" in p and "reward" in p:
                 rewards_by_step[int(p["step"])] = float(p["reward"])
