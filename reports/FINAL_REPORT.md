@@ -1,5 +1,22 @@
 # Personalized Learning Path Recommendation — Final Consolidated Report
 
+**Project idea:** #19 — Personalized Learning Path Recommendation Through Adaptive Decision-Making
+
+## Team Information
+
+> Fill in the full names and student IDs before submission.
+
+| # | Full name | Student ID | GitHub | Main contribution |
+|---|---|---|---|---|
+| 1 | [Full name] | [Student ID] | Alaa-Alyy | M2 — Assessment review, baselines, evaluation framework, tabular sanity check |
+| 2 | [Full name] | [Student ID] | Aya-114 | M1 — Environment, curriculum, ASSISTments calibration, reward and masks |
+| 3 | [Full name] | [Student ID] | menna-elbanna | M3 — Masked Double DQN |
+| 4 | [Full name] | [Student ID] | Radwa Yousry | M5 — Progress Monitor and multi-agent coordination |
+| 5 | [Full name] | [Student ID] | Rawan | M4 — MaskablePPO, DQN-vs-PPO comparison and ablations |
+| 6 | Sarah Mahmoud | [Student ID] | Sarahh Mahmoud | M6 — Explainability, dashboard and integration |
+
+The per-member scope is listed in the README ("Phases and team plan": M1 environment, M2 evaluation, M3 Double DQN, M4 MaskablePPO, M5 multi-agent coordination, M6 XAI and integration).
+
 ## 1. Problem Statement & Motivation
 Fixed lesson sequences treat every learner identically, wasting time on mastered topics and causing frustration on topics whose prerequisites are not yet met. This project models adaptive tutoring as a sequential decision-making problem using Reinforcement Learning (RL), Multi-Agent Systems (MAS), and Explainable AI (XAI) so that each student receives a personalized sequence of `(topic, activity)` recommendations.
 
@@ -17,15 +34,51 @@ Fixed lesson sequences treat every learner identically, wasting time on mastered
 - **Main Environment (`src/environment/gymnasium_env.py`):** 20 ASSISTments skills calibrated with Bayesian Knowledge Tracing (BKT) and Item Response Theory (IRT), 63-dimensional observation vector (estimated mastery, recency, response signals), and 80 actions (20 topics × 4 activities: Lesson, Easy Practice, Hard Practice, Revision).
 - **Student Profiles (`src/environment/profiles.py`):** Four training/evaluation profiles (`fast`, `slow`, `forgetful`, `careless`), plus `average` as a neutral reference profile.
 - **Tabular Environment (`src/environment/tabular_env.py`):** 5 topics × 3 mastery levels (243 states), 15 actions, with exact `(P, R)` transition/reward export via `get_model()`.
+- **Episode:** at most 60 steps (`horizon=60`), discount `γ = 0.95`; the episode terminates early if true mastery reaches 0.85 on every topic.
+
+### 3.1 Reward Function (`src/environment/reward.py`, `src/environment/config.py`)
+
+The Recommendation Agent is trained on the decomposed reward
+
+```
+r_t = α·Δmastery + β·mastery_bonus − λ·time_cost − δ·challenge_violation − η·prereq_violation
+α = 20,  β = 2,  λ = 0.15,  δ = 0.25,  η = 1   (selected on the validation population)
+```
+
+| Term | Definition |
+|---|---|
+| `Δmastery` | Change of the hidden-assessment score summed over all topics, so forgetting is negative and forget/relearn cycles earn nothing |
+| `mastery_bonus` | 1 the first time in an episode a topic reaches 0.85 (paid once per topic to prevent bonus farming) |
+| `time_cost` | Minutes spent on the activity / 10 |
+| `challenge_violation` | 1 if the true success probability of the served item is outside the band [0.40, 0.85] |
+| `prereq_violation` | 1 if the chosen topic has a prerequisite below the 0.60 estimated-mastery threshold (always 0 under the action mask) |
+
+For the Double DQN the five terms are grouped into three Q-heads whose sum equals the total reward: `mastery_gain = α·Δmastery + β·bonus`, `challenge_fit = −δ·challenge − η·prereq`, `time_cost = −λ·time`.
+
+**Two different mastery thresholds.** `0.85` is the per-topic "mastered" threshold used by the environment (bonus and termination). `0.8` is the evaluation target on *mean* true mastery used by `mastery_reach_rate` and `steps_to_mastery` in `src/evaluation/metrics.py` (`MASTERY_THRESHOLD = 0.8`). Both values are intentional.
 
 ## 4. Multi-Agent System Architecture (`src/multiagent/`)
-The tutoring pipeline (`src/multiagent/pipeline.py`) coordinates specialized agents over a shared `Blackboard`:
+The tutoring pipeline (`src/multiagent/pipeline.py`) coordinates specialized components over a shared `Blackboard`. Every step posts typed messages along the chain Student Environment → Assessment → Curriculum → Recommendation → Progress Monitor → Explanation → Student Environment, and the full trace is returned with each episode.
 1. **Student Simulator (`MainLearningEnv`):** Simulates stochastic student responses, learning, and forgetting.
-2. **Assessment Agent:** Updates per-topic mastery estimates from observed answers and response times.
-3. **Curriculum Agent:** Enforces prerequisite DAG constraints and provides the valid `action_mask`.
-4. **Recommendation Agent:** Selects the next `(topic, activity)` using Masked Double DQN or MaskablePPO.
-5. **Progress Monitor Agent (`progress_monitor.py`):** Detects stalling, repeated failure, or forgetting and overrides the recommendation with a targeted revision when needed.
+2. **Assessment Agent (environment-side, `KnowledgeTracer` in `src/environment/student_model.py`):** Updates per-topic mastery estimates from observed answers and detects knowledge gaps. It is part of the environment and publishes its estimate through the Blackboard; it does not learn.
+3. **Curriculum Agent (environment-side, `Curriculum` in `src/environment/curriculum.py`):** Enforces prerequisite DAG constraints and provides the valid `action_mask`. Like the Assessment Agent, it is a deterministic environment component that posts to the Blackboard.
+4. **Recommendation Agent (learning agent):** Selects the next `(topic, activity)` using Masked Double DQN or MaskablePPO.
+5. **Progress Monitor Agent (`progress_monitor.py`, rule-based agent):** Detects stagnation (estimated gain < 0.01 for 10 consecutive steps) and forgetting (estimated mastery drop > 0.15) and overrides the recommendation with a valid Revision action, with a 10-step cooldown.
 6. **Explanation Agent (`src/xai/explanation_agent.py`):** Synthesizes human-readable explanations for every executed decision.
+
+### 4.1 Agent Specifications (state, action, reward / decision rule)
+
+The two interacting decision-making agents are the **Recommendation Agent** (learned policy) and the **Progress Monitor** (rule-based supervisor). The Monitor can veto and replace the learned action, so the executed behaviour is the result of both agents.
+
+| Agent | State / input | Action space | Reward or decision rule |
+|---|---|---|---|
+| Recommendation (Double DQN / MaskablePPO) | 63-dim observation: 20 estimated mastery + 20 recent accuracy + 20 retention + last activity, session step, frustration | 80 discrete `(topic, activity)` actions, `a = 4·topic + activity`, filtered by the prerequisite mask | Reward `r_t` of Section 3.1 (maximises the discounted return, γ = 0.95) |
+| Progress Monitor | Estimated mastery vector, executed topic, reward and environment alerts | Keep the proposed action, or replace it with `Revision` on the weakest forgotten / weakest unlocked topic | Rule-based (no reward): fires on stagnation or forgetting, respects the mask and a 10-step cooldown |
+| Assessment (KnowledgeTracer) | Student answers and activity history | Publishes mastery estimates and knowledge gaps | Bayesian knowledge tracing update (no reward) |
+| Curriculum | Estimated mastery and the 20-topic prerequisite DAG | Publishes the 80-dim action mask and candidate topics | Prerequisite rule: topic unlocked when every prerequisite ≥ 0.60 (no reward) |
+| Explanation | Executed action, Q-heads, SHAP, counterfactuals, Monitor alerts | Natural-language explanation | Template-based (no reward) |
+
+**Interaction evidence.** `forced_revisions` in every episode result counts how often the Monitor overrode the RL agent; the Blackboard trace records the proposed and executed action for every step, and Section 11 analyses a Monitor-forced decision (episode 8, step 32).
 
 ## 5. Reinforcement Learning Algorithms & Comparison
 - **RL Algorithm #1 — Masked Double DQN (`src/agents/dqn/`):** Decomposed multi-head Q-network with target network soft updates (`tau=0.005`), n-step returns (`n=3`), and action-masking so invalid prerequisites receive `-inf` Q-values.
@@ -48,6 +101,7 @@ As a validation sanity check (not counted as one of the two Deep RL techniques),
 ## 8. Interactive GUI & Reproducibility
 - **Web GUI (`gui/`):** Launch with `python -m gui` (`http://localhost:8000`) for an offline-capable FastAPI + SPA dashboard with 5 screens: Home, Live Tutor (20-topic SVG skill map, playback, monitor alerts), Why this choice? (Q-head decomposition, SHAP, Counterfactuals), Compare (side-by-side policies), and Results (saved 200-student benchmarks & figures).
 - **Tests:** Run `python -m pytest tests -q` from the repository root (160 tests, including `tests/m4/test_ppo.py`).
+- **DQN vs PPO comparison:** `python -m experiments.m4.compare_dqn_ppo` regenerates the comparison tables from the saved per-seed evaluations in `results/m4/comparison/cache/` and the PPO training logs in `results/m4/logs/`. The repository contains the final MaskablePPO checkpoints for seeds 0 and 1 (re-evaluating them reproduces the saved results exactly); the seed 2–4 checkpoints were not committed and must be added from the original training run, because retraining is not bit-identical across library versions.
 
 ## 9. Key Figures
 
@@ -97,3 +151,33 @@ The DQN executed action **2**, Hard practice on Addition Whole Numbers. The Q-he
 Across all decisions, a single-feature counterfactual was found in **600/600 (100.0%)** of the tested DQN decision states. Five-feature deletion changed the masked greedy action in **523/600 (87.2%)**. These percentages summarize how often the implemented search found an alternative and how often the specified perturbation changed the greedy recommendation; they are not measures of predictive accuracy or causal fidelity. The complete decision-level data and additional contrast are in [`xai_examples.md`](../results/m6/xai_examples.md), with structured data in [`xai_examples.json`](../results/m6/xai_examples.json).
 
 **Limitations.** The Q-head, SHAP, and counterfactual/deletion explainers require DQN Q-values, so they explain DQN decisions only. PPO decisions are explained through Progress Monitor alerts and the Explanation Agent, not these Q-value methods. Counterfactual and deletion results are model behavior under feature perturbations, not causal effects; for monitor-forced actions, their action comparison is against the DQN's masked greedy recommendation rather than the forced action.
+
+## 12. Supplementary Tabular Prototype (`src/idea19/`)
+
+`src/idea19/` is a small, self-contained tabular version of the same problem and is **not** part of the main pipeline or of the DQN/PPO results above. It models 4 programming topics (Variables, Loops, Functions, Recursion) × 3 mastery levels (81 states) and 12 actions (topic × difficulty), and implements:
+
+- Dynamic Programming references (policy evaluation, policy iteration, value iteration) — `dp.py`
+- On-policy and off-policy Monte Carlo control — `mc.py`, `offpolicy.py`
+- A cooperative two-agent Monte Carlo tutor (a Topic Agent and a Difficulty Agent) — `multiagent.py`
+- Tabular explanations (counterfactual, rule-based, Q-margin and visit-count) — `xai.py`
+
+It is shown in the "Idea 19" tab of the Streamlit dashboard (`app/streamlit_app.py`) and tested in `tests/test_idea19.py`. It was used as an exact, inspectable prototype; all reported results come from the 20-topic `MainLearningEnv`.
+
+## 13. Implementation Progress and Remaining Work
+
+**Completed**
+
+- 20-topic calibrated student environment with action masks, decomposed reward and a 5-topic exact tabular environment.
+- Multi-agent pipeline with Blackboard communication and a Progress Monitor that overrides the learned policy.
+- Two RL techniques (Masked Double DQN and MaskablePPO), each trained with 5 seeds and compared on the same 200 test students against four baselines.
+- Evaluation: cumulative reward, normalised learning gain, prerequisite violation rate, frustration rate, sample efficiency, seed stability, masking/forgetting ablations and robustness to simulator mis-calibration.
+- XAI: Q-head reward decomposition, SHAP, counterfactual and deletion analysis, and natural-language explanations, applied to 600 real DQN decisions.
+- FastAPI web GUI and Streamlit dashboard; 160 automated tests.
+
+**Remaining work / limitations**
+
+- Neither RL agent beats the hand-written Rule-Based baseline (26.65) when acting greedily; PPO's evaluation reward was still increasing at 200,000 steps, so longer training is the first next step.
+- Extend the evaluation horizon beyond 60 steps so that `mastery_reach_rate` and `steps_to_mastery` can discriminate between agents.
+- Save intermediate DQN checkpoints so DQN sample efficiency can be compared budget-by-budget with PPO.
+- Extend feature-level XAI (SHAP/counterfactuals) to PPO, e.g. on the policy logits.
+- Validate the simulator and the learned policies with real student data.

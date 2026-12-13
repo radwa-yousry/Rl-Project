@@ -199,7 +199,7 @@ These are environment diagnostics on simulated students, plus the trained-agent 
 | [`gui/`](gui/) · [`app/`](app/) | FastAPI + offline SPA Web GUI (`http://localhost:8000`) and Streamlit dashboard (`http://localhost:8501`) |
 | [`configs/`](configs/) · [`data/m1/calibration/`](data/m1/calibration/) | Configuration guide and fitted parameters |
 | [`demo/`](demo/) · [`tests/`](tests/) | Runnable examples and tests (`m1`–`m6`, `gui`) |
-| [`experiments/`](experiments/) · [`results/`](results/) | Experiment scripts, saved metrics and figures |
+| [`experiments/`](experiments/) · [`results/`](results/) | Experiment scripts, saved metrics and figures (PPO logs in `results/m4/logs/`, cached evaluations in `results/m4/comparison/cache/`) |
 | [`docs/`](docs/) · [`reports/`](reports/) | Contracts, GUI screenshots ([`docs/gui/`](docs/gui/)), [final consolidated report](reports/FINAL_REPORT.md), [MDP specification](reports/MDP_Specification_M1.pdf), [environment report](reports/Environment_Report_M1.docx), [evaluation report](reports/Baselines_Evaluation_Report_M2.docx), [comparison](results/m4/comparison/comparison_report.md), [ablations](results/m4/ablations/ablation_report.md), [robustness study](reports/ROBUSTNESS_REPORT_M4.md) |
 
 <p align="right"><a href="#top">↑ Back to top</a></p>
@@ -208,6 +208,11 @@ These are environment diagnostics on simulated students, plus the trained-agent 
 
 ## Known issues
 
-- A few historical report files in `results/m4/ablations/` exist under different casing (e.g. `ABLATION_REPORT.md` / `ablation_report.md`) with identical content.
+- Neither RL agent beats the Rule-Based baseline when acting greedily (see the [final report](reports/FINAL_REPORT.md), Sections 10 and 13).
+- The MaskablePPO checkpoints for seeds 2–4 are not in the repository (only seeds 0 and 1). The comparison still regenerates from the saved per-seed evaluations; upload the original checkpoints to allow full re-evaluation.
+- With the 60-step horizon, `mastery_reach_rate` and `steps_to_mastery` are identical for every agent.
+- SHAP, Q-head and counterfactual explanations apply to the Double DQN only; PPO decisions are explained through Progress Monitor alerts.
+- `src/idea19/` is a separate 81-state tabular prototype (DP, Monte Carlo, two-agent tutor), used only by the Streamlit "Idea 19" tab; it is not part of the main results.
+- The ablation and robustness scripts (`experiments/m4/run_ablations.py`, `robustness_study.py`) expect their logs and caches under `logs/` and `cache/` subfolders; their saved results are kept flat in `results/m4/ablations/`, `results/m4/bkt/` and `results/m4/tuning/`.
 
 <p align="right"><a href="#top">↑ Back to top</a></p>
