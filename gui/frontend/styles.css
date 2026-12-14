@@ -410,3 +410,83 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ===== Nour, the tutor character ===== */
+.tutor-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tutor-skin { fill: #f3c6a5; }
+.tutor-blush { fill: #f59e9e; opacity: .45; }
+.tutor-hair { fill: #3a2418; }
+.tutor-sweater { fill: var(--accent); }
+.tutor-sleeve { fill: none; stroke: var(--accent); stroke-width: 18; stroke-linecap: round; }
+.tutor-finger { fill: none; stroke: #f3c6a5; stroke-width: 6; stroke-linecap: round; }
+.tutor-badge { fill: #ffffff; }
+.tutor-badge-text { font: 700 9px Inter, Arial, sans-serif; fill: var(--accent); }
+.tutor-book { fill: var(--warm); }
+.tutor-eyes circle:not([fill]) { fill: #1e293b; }
+.tutor-eye-happy { fill: none; stroke: #1e293b; stroke-width: 3.2; stroke-linecap: round; }
+.tutor-brows path { fill: none; stroke: #3a2418; stroke-width: 3.4; stroke-linecap: round; }
+.tutor-glasses rect, .tutor-glasses path { fill: rgba(255,255,255,.12); stroke: #1e293b; stroke-width: 3; }
+.tutor-glasses path { fill: none; }
+.tutor-mouth { fill: none; stroke: #7a2e2e; stroke-width: 3.4; stroke-linecap: round; }
+.tutor-spark path { fill: #facc15; }
+.tutor-dots circle { fill: var(--muted); }
+.tutor-sweat { fill: #7dd3fc; }
+.tutor-shield path:first-child { fill: var(--warm); stroke: #fff; stroke-width: 4; }
+
+.tutor-body { animation: tutor-bob 3.2s ease-in-out infinite; transform-origin: 105px 200px; }
+.tutor-eyes { animation: tutor-blink 4.5s infinite; transform-origin: 100px 92px; }
+.tutor-wave-arm { animation: tutor-wave 1.6s ease-in-out infinite; transform-origin: 146px 170px; }
+.tutor-spark { animation: tutor-twinkle 1.8s ease-in-out infinite; }
+.tutor-dots circle { animation: tutor-dot 1.2s ease-in-out infinite; }
+.tutor-dots circle:nth-child(2) { animation-delay: .2s; }
+.tutor-dots circle:nth-child(3) { animation-delay: .4s; }
+@keyframes tutor-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes tutor-blink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes tutor-wave { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+@keyframes tutor-twinkle { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes tutor-dot { 0%,100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tutor-body, .tutor-eyes, .tutor-wave-arm, .tutor-spark, .tutor-dots circle { animation: none; }
+}
+
+/* Home hero with the tutor */
+.hero-with-tutor { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 28px; align-items: center; }
+.hero-tutor { position: relative; display: flex; flex-direction: column; align-items: center; }
+.tutor-avatar-lg { width: 250px; }
+.hero-bubble { position: relative; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; max-width: 340px; margin-bottom: 14px; color: var(--text); box-shadow: var(--shadow); font-size: .95rem; line-height: 1.5; }
+.hero-bubble strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+.hero-bubble::after { content: ""; position: absolute; bottom: -9px; left: 50%; width: 16px; height: 16px; background: var(--bg-elev); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: translateX(-50%) rotate(45deg); }
+.hero-chips { position: absolute; inset: 0; pointer-events: none; }
+.hero-chip { position: absolute; font-size: .78rem; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--text); box-shadow: var(--shadow); animation: tutor-bob 4s ease-in-out infinite; white-space: nowrap; }
+.hero-chip.c1 { left: 0; top: 48%; }
+.hero-chip.c2 { right: 0; top: 56%; animation-delay: .6s; }
+.hero-chip.c3 { left: 4%; bottom: 6%; animation-delay: 1.2s; border-color: var(--warm); }
+.hero-chip.c4 { right: 4%; bottom: 14%; animation-delay: 1.8s; }
+
+/* Tutor panel in the decision card */
+.tutor-panel { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.tutor-avatar-sm { flex: 0 0 96px; width: 96px; }
+.tutor-bubble { position: relative; flex: 1; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; }
+.tutor-bubble::before { content: ""; position: absolute; left: -8px; top: 26px; width: 14px; height: 14px; background: var(--bg-elev); border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); transform: rotate(45deg); }
+.tutor-bubble p { margin: 4px 0 0; line-height: 1.5; }
+.tutor-bubble-head { display: flex; align-items: center; gap: 8px; }
+.tutor-name { font-weight: 700; }
+.tutor-tag { font-size: .72rem; font-weight: 700; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.tutor-panel.mood-happy .tutor-tag { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.tutor-panel.mood-concerned .tutor-tag { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.tutor-panel.mood-guard .tutor-bubble, .tutor-panel.mood-guard .tutor-bubble::before { border-color: var(--warm); }
+.tutor-panel.mood-guard .tutor-bubble { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warm) 18%, transparent); }
+.tutor-panel.mood-guard .tutor-tag { background: var(--warm); color: #fff; }
+.tutor-panel.mood-waiting { margin-bottom: 0; }
+
+@media (max-width: 900px) {
+  .hero-with-tutor { grid-template-columns: 1fr; }
+  .tutor-avatar-lg { width: 200px; }
+}
+.tutor-avatar-sm { flex: 0 0 118px; width: 118px; }
+.tech-details { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: var(--bg-elev); }
+.tech-details summary { cursor: pointer; font-weight: 600; color: var(--secondary); list-style: none; }
+.tech-details summary::-webkit-details-marker { display: none; }
+.tech-details summary::after { content: " ▾"; }
+.tech-details[open] summary::after { content: " ▴"; }
+.tech-details p { margin: 8px 0 2px; font-size: .92rem; }

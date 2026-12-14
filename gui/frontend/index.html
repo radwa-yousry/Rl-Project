@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>" />
   <link rel="stylesheet" href="styles.css" />
   <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="tutor-avatar.js" defer></script>
   <script type="module" src="app.js" defer></script>
 </head>
 <body>
@@ -32,22 +33,38 @@
   <main id="app-main" class="container">
     <!-- PAGE 1: HOME -->
     <section id="page-home" class="page active" aria-labelledby="home-heading">
-      <div class="hero card">
-        <span class="pill">Multi-Agent RL · BKT/IRT Simulator · Explainable AI</span>
-        <h1 id="home-heading">Personalized Learning Path Recommendation</h1>
-        <p class="lead">
-          Instead of forcing every student through a fixed lesson order, this reinforcement learning tutor
-          estimates skill mastery in real time, respects prerequisite dependencies, and adapts each next
-          topic and activity to the learner. Every recommendation is monitored for frustration and paired
-          with transparent Q-value, SHAP, and counterfactual explanations.
-        </p>
-        <div class="hero-actions">
-          <button id="start-sim-btn" class="btn btn-primary btn-lg" title="Open Live Tutor and run a simulation">
-            ▶ Start a simulation
-          </button>
-          <button class="btn btn-secondary" data-nav="results" title="View saved 200-student benchmark results">
-            View Saved Benchmarks
-          </button>
+      <div class="hero card hero-with-tutor">
+        <div class="hero-text">
+          <span class="pill">Multi-Agent RL · BKT/IRT Simulator · Explainable AI</span>
+          <h1 id="home-heading">Personalized Learning Path Recommendation</h1>
+          <p class="lead">
+            Instead of forcing every student through a fixed lesson order, this reinforcement learning tutor
+            estimates skill mastery in real time, respects prerequisite dependencies, and adapts each next
+            topic and activity to the learner. Every recommendation is monitored for frustration and paired
+            with transparent Q-value, SHAP, and counterfactual explanations.
+          </p>
+          <div class="hero-actions">
+            <button id="start-sim-btn" class="btn btn-primary btn-lg" title="Open Live Tutor and run a simulation">
+              ▶ Start a simulation
+            </button>
+            <button class="btn btn-secondary" data-nav="results" title="View saved 200-student benchmark results">
+              View Saved Benchmarks
+            </button>
+          </div>
+        </div>
+        <div class="hero-tutor" aria-label="Nour, the AI tutor">
+          <div class="hero-bubble">
+            <strong>Hi, I'm Nour! 👋</strong>
+            I pick every student's next <em>topic</em> and <em>activity</em>, and I always explain why.
+            My Progress Monitor keeps an eye on me so no student gets stuck.
+          </div>
+          <div id="hero-avatar" class="tutor-avatar tutor-avatar-lg"></div>
+          <div class="hero-chips" aria-hidden="true">
+            <span class="hero-chip c1">📖 Lesson</span>
+            <span class="hero-chip c2">🔥 Hard practice</span>
+            <span class="hero-chip c3">🛡️ Monitor</span>
+            <span class="hero-chip c4">🔄 Revision</span>
+          </div>
         </div>
       </div>
 
