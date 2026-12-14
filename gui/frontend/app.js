@@ -161,10 +161,24 @@ function renderCharts() {
   });
 }
 
+function tutorPanelHTML(stepObj) {
+  const mood = tutorMoodForStep(stepObj);
+  const speech = tutorSpeech(stepObj, state.metadata);
+  return `
+    <div class="tutor-panel mood-${mood}">
+      <div class="tutor-avatar tutor-avatar-sm">${tutorAvatarSVG(mood, "-d")}</div>
+      <div class="tutor-bubble" role="status" aria-live="polite">
+        <div class="tutor-bubble-head"><span class="tutor-name">Nour</span><span class="tutor-tag">${speech.tag}</span></div>
+        <p>${speech.html}</p>
+      </div>
+    </div>`;
+}
+
 function renderDecision(stepObj) {
   const body = $("decision-body");
+  body.classList.remove("empty-state");
   if (!stepObj) {
-    body.innerHTML = `<div class="empty-state">Run an episode to inspect decisions.</div>`;
+    body.innerHTML = tutorPanelHTML(null);
     $("open-explain-btn").disabled = true;
     return;
   }
@@ -176,13 +190,17 @@ function renderDecision(stepObj) {
     : "";
 
   body.innerHTML = `
+    ${tutorPanelHTML(stepObj)}
     <div class="decision-grid">
       <div class="stat-tile"><small>Chosen Topic</small><strong>${stepObj.topic_name}</strong></div>
       <div class="stat-tile"><small>Activity</small><strong>${icon} ${stepObj.activity_name}</strong></div>
       <div class="stat-tile"><small>Student Response</small><strong>${ansText}</strong></div>
       <div class="stat-tile"><small>Step / Total Reward</small><strong>${stepObj.reward.toFixed(2)} / ${stepObj.cumulative_reward.toFixed(2)}</strong></div>
     </div>
-    <p class="muted" style="margin-top:10px;">${stepObj.text}</p>
+    <details class="tech-details">
+      <summary>📄 Full technical explanation</summary>
+      <p class="muted">${stepObj.text}</p>
+    </details>
     ${alertHtml}
   `;
 }
@@ -574,6 +592,9 @@ async function boot() {
   initEvents();
   state.metadata = await apiJson("/api/metadata");
   populateSetup();
+  const heroAvatar = $("hero-avatar");
+  if (heroAvatar) heroAvatar.innerHTML = tutorAvatarSVG("wave", "-h");
+  renderDecision(null);
   renderSkillMap(null);
   if (!localStorage.getItem("rl_gui_tour_done")) {
     showTour(0);
